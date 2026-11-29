@@ -163,20 +163,26 @@ Les données brutes et les fichiers de données volumineux restent exclus du dé
 
 ## 10. État d'avancement
 
-Le projet est actuellement en phase de préparation expérimentale.
+Les évaluations intra-dataset et cross-dataset sont disponibles sur les échantillons harmonisés v2.
 
 | Composant | État |
 |---|---|
 | Audit initial des jeux de données | Réalisé |
 | Analyse des distributions et de la qualité | Réalisée |
 | Étude des doublons | Réalisée sur les échantillons |
-| Harmonisation des variables communes | En cours de validation |
-| Baselines intra-dataset | À réaliser |
-| Évaluation inter-datasets | À réaliser |
+| Harmonisation des variables communes | Deux échantillons v2 et cinq partitions groupées par dataset |
+| Baselines intra-dataset | 90 exécutions OOF archivées dans le notebook 03 |
+| Évaluation inter-datasets | 90 entraînements archivés et 180 évaluations vérifiées dans le notebook 07 |
 | Audit des caractéristiques et ablations | À réaliser |
 | Évaluation temporelle | Conditionnelle à la disponibilité de données temporelles exploitables |
 
 Ce tableau sera mis à jour à mesure que les expériences seront validées.
+
+### Analyse Member B
+
+Le [notebook 04](notebooks/04_cross_dataset_evaluation.ipynb) définit les entraînements v1.1 dans les deux directions, avec trois modèles, cinq folds source et trois graines (42, 123 et 2026). Le [notebook 07](notebooks/07_member_b_cross_dataset_analysis.ipynb) recalcule les six métriques et les matrices de confusion à partir des prédictions archivées. Il produit la [comparaison](results/tables/member_b_comparison.csv), le [résumé des erreurs](results/tables/member_b_error_summary.csv) et la [figure](results/figures/member_b_generalisation.svg).
+
+La comparaison appariée repose sur le même modèle et le même seuil pour le test source et la cible. La baseline OOF du notebook 03 fournit un repère avec un autre protocole de validation et de réentraînement. L'analyse porte sur deux échantillons de 100 000 observations et les dispersions sont descriptives.
 
 ## 11. Auteurs et contexte académique
 
