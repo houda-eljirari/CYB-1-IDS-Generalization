@@ -107,8 +107,8 @@ CYB-1-IDS-Generalization/
 │   ├── 02_dataset_harmonization.ipynb
 │   ├── 03_intra_dataset_baselines.ipynb
 │   ├── 04_cross_dataset_evaluation.ipynb
-│   ├── 05_feature_audit_ablation.ipynb
-│   └── 06_temporal_evaluation.ipynb
+│   ├── 05_threshold_ablation.ipynb
+│   └── 07_member_b_cross_dataset_analysis.ipynb
 │
 ├── src/
 │   ├── data/
@@ -173,8 +173,8 @@ Les évaluations intra-dataset et cross-dataset sont disponibles sur les échant
 | Harmonisation des variables communes | Deux échantillons v2 et cinq partitions groupées par dataset |
 | Baselines intra-dataset | 90 exécutions OOF archivées dans le notebook 03 |
 | Évaluation inter-datasets | 90 entraînements archivés et 180 évaluations vérifiées dans le notebook 07 |
-| Audit des caractéristiques et ablations | À réaliser |
-| Évaluation temporelle | Conditionnelle à la disponibilité de données temporelles exploitables |
+| Audit des caractéristiques et ablations | Comparaison du seuil source à 0,5 et retrait de chacune des cinq variables pour la régression logistique |
+| Évaluation temporelle | Hors du protocole v2, qui ne conserve pas les horodatages ni la provenance temporelle |
 
 Ce tableau sera mis à jour à mesure que les expériences seront validées.
 
@@ -183,6 +183,10 @@ Ce tableau sera mis à jour à mesure que les expériences seront validées.
 Le [notebook 04](notebooks/04_cross_dataset_evaluation.ipynb) définit les entraînements v1.1 dans les deux directions, avec trois modèles, cinq folds source et trois graines (42, 123 et 2026). Le [notebook 07](notebooks/07_member_b_cross_dataset_analysis.ipynb) recalcule les six métriques et les matrices de confusion à partir des prédictions archivées. Il produit la [comparaison](results/tables/member_b_comparison.csv), le [résumé des erreurs](results/tables/member_b_error_summary.csv) et la [figure](results/figures/member_b_generalisation.svg).
 
 La comparaison appariée repose sur le même modèle et le même seuil pour le test source et la cible. La baseline OOF du notebook 03 fournit un repère avec un autre protocole de validation et de réentraînement. L'analyse porte sur deux échantillons de 100 000 observations et les dispersions sont descriptives.
+
+### Ablations
+
+Le [notebook 05](notebooks/05_threshold_ablation.ipynb) compare le seuil choisi sur la validation source au seuil fixe de 0,5. L'ablation des variables réentraîne la régression logistique dans les deux directions, sur cinq plis et trois graines. Pour reproduire les 180 entraînements avec les deux CSV harmonisés v2 et les archives du dépôt, lancer `python src/evaluation/feature_ablation.py` depuis la racine. Les [résultats par exécution](results/tables/feature_ablation_logistic_runs.csv) et leur [synthèse](results/tables/feature_ablation_logistic_summary.csv) rapportent le F1 par ligne et l'Average Precision par ligne et par motif.
 
 ## 11. Auteurs et contexte académique
 
