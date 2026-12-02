@@ -173,8 +173,8 @@ Les évaluations intra-dataset et cross-dataset sont disponibles sur les échant
 | Harmonisation des variables communes | Deux échantillons v2 et cinq partitions groupées par dataset |
 | Baselines intra-dataset | 90 exécutions OOF archivées dans le notebook 03 |
 | Évaluation inter-datasets | 90 entraînements archivés et 180 évaluations vérifiées dans le notebook 07 |
-| Audit des caractéristiques et ablations | Comparaison du seuil source à 0,5 et retrait de chacune des cinq variables pour la régression logistique |
-| Évaluation temporelle | Hors du protocole v2, qui ne conserve pas les horodatages ni la provenance temporelle |
+| Audit des caractéristiques et ablations | Seuil fixe vérifié, retrait et permutation pour la régression logistique et Random Forest dans les deux directions |
+| Évaluation temporelle | Deux jeux de données, trois modèles et trois graines. Provenance reconstituée à partir des CSV bruts |
 
 Ce tableau sera mis à jour à mesure que les expériences seront validées.
 
@@ -186,7 +186,36 @@ La comparaison appariée repose sur le même modèle et le même seuil pour le t
 
 ### Ablations
 
-Le [notebook 05](notebooks/05_threshold_ablation.ipynb) compare le seuil choisi sur la validation source au seuil fixe de 0,5. L'ablation des variables réentraîne la régression logistique dans les deux directions, sur cinq plis et trois graines. Pour reproduire les 180 entraînements avec les deux CSV harmonisés v2 et les archives du dépôt, lancer `python src/evaluation/feature_ablation.py` depuis la racine. Les [résultats par exécution](results/tables/feature_ablation_logistic_runs.csv) et leur [synthèse](results/tables/feature_ablation_logistic_summary.csv) rapportent le F1 par ligne et l'Average Precision par ligne et par motif.
+Le [notebook 05](notebooks/05_threshold_ablation.ipynb) compare le seuil choisi sur la validation source au seuil fixe de 0,5. Les matrices de confusion et les F1 ont été vérifiés sur les 180 évaluations archivées pour les deux seuils.
+
+Le retrait d'une variable réentraîne la régression logistique et Random Forest, avec un seuil recalculé sur la validation source. Chaque modèle a six variantes, cinq plis et trois graines dans chacun des deux sens. La permutation mélange une variable du test source à la fois, avec trois répétitions par pli et graine. Elle mesure la baisse d'Average Precision (AP) pour le modèle complet, par ligne et par motif.
+
+- Retrait d'une variable. [Régression logistique](results/tables/feature_ablation_logistic_summary.csv) · [Random Forest](results/tables/feature_ablation_forest_summary.csv) · [Figure](results/figures/feature_ablation_cross.svg)
+- Permutation sur le test source. [Régression logistique](results/tables/feature_permutation_logistic_summary.csv) · [Random Forest](results/tables/feature_permutation_forest_summary.csv)
+
+En CIC → UNSW, retirer les octets aller fait passer l'AP par ligne de Random Forest de 0,135 à 0,414. La hausse d'AP pondérée par motif est de 0,020. Ce résultat décrit l'une des variantes comparées sur la cible et ne sert pas à choisir le modèle.
+
+### Évaluation chronologique
+
+Le script reconstruit la provenance des lignes v2 avec les CSV bruts et vérifie les cinq variables et le label ligne par ligne. Pour CIC, l'entraînement utilise les captures de lundi et mardi, la validation celles de mercredi et le test celles de jeudi et vendredi. Pour UNSW, les coupures correspondent aux quantiles 60 % et 80 % de l'heure de début des flux. Les flux qui traversent une coupure sont écartés. [Calendrier des captures CIC](https://www.unb.ca/cic/datasets/ids-2017.html) · [Source des données UNSW](https://research.unsw.edu.au/projects/unsw-nb15-dataset)
+
+Chaque groupe de vecteurs identiques reste dans sa première période observée. Les phases sont ordonnées, et le seuil est choisi sur la validation avant le test. Le protocole évalue ainsi des motifs rencontrés pour la première fois pendant la période de test. L'effet du temps se combine avec la composition des périodes et l'exclusion des motifs déjà vus.
+
+Sur CIC, Random Forest obtient une AP de 0,608 sur le test chronologique, mais son seuil de validation signale 100 % des flux. Sur UNSW, Random Forest obtient 0,893 d'AP et 0,828 de F1. Les chiffres sont les moyennes des trois graines pour chaque test. [Audit des partitions](results/tables/temporal_splits_audit.csv) · [Résultats détaillés](results/tables/temporal_evaluation_runs.csv) · [Synthèse](results/tables/temporal_evaluation_summary.csv) · [Figure](results/figures/temporal_evaluation.svg)
+
+### Reproduction des expériences complémentaires
+
+Depuis la racine, utiliser les échantillons v2 et les prédictions archivées pour les ablations. Les CSV bruts décrits dans le notebook 02 sont aussi nécessaires pour l'évaluation chronologique. La reprise de l'ablation conserve les calculs par pli et graine sous `data/processed/`.
+
+```powershell
+python src/evaluation/feature_ablation.py
+python src/evaluation/feature_ablation.py --model logistic --analysis permutation --resume
+python src/evaluation/feature_ablation.py --model forest --analysis both --resume
+python src/evaluation/temporal_evaluation.py
+python src/visualization/evaluation_figures.py
+```
+
+Les nouvelles exécutions ont utilisé Python 3.12.3, scikit-learn 1.9.1, NumPy 2.5.5, pandas 3.1.1, SciPy 1.18.1 et threadpoolctl 3.8.0 sous Windows, sur un Intel Core i7-1195G7 à huit processeurs logiques.
 
 ## 11. Auteurs et contexte académique
 
