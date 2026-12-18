@@ -1,105 +1,91 @@
-# CYB-1 — Cross-Dataset Generalization of Intrusion Detection Systems
+# CYB-1 — Cross-Dataset and Chronological Generalization of Network Intrusion Detectors
+
+---
 
 ## 1. Présentation
 
-Ce projet étudie la capacité des systèmes de détection d'intrusion (IDS) à généraliser leurs performances lorsqu'ils sont évalués sur un jeu de données différent de celui utilisé pendant leur entraînement.
+Ce projet étudie la capacité de modèles de détection d'intrusion (IDS) à conserver leurs performances lorsqu'ils sont évalués sur un jeu de données différent de celui utilisé pour leur entraînement, ainsi que sur des périodes temporelles ultérieures.
 
-Les performances élevées obtenues sur un benchmark ne garantissent pas nécessairement une bonne capacité de détection dans un autre environnement réseau. Elles peuvent notamment être influencées par des différences de distribution, des caractéristiques propres au jeu de données ou des artefacts liés au processus de collecte.
+Deux benchmarks publics sont étudiés : **CIC-IDS2017** et **UNSW-NB15**. Le protocole repose sur une représentation commune de cinq variables de flux réseau et une cible binaire distinguant le trafic bénin du trafic d'attaque.
 
-L'objectif est donc d'évaluer la robustesse des détecteurs d'intrusion et d'analyser les facteurs qui peuvent limiter leur généralisation.
+L'étude examine l'effet du choix du seuil de décision, de la répétition de vecteurs de caractéristiques, du retrait ou de la permutation de variables et de la séparation chronologique des observations.
 
-## 2. Problématique de recherche
+## 2. Questions de recherche
 
-**Un détecteur d'intrusion entraîné sur un jeu de données peut-il conserver ses performances sur un autre jeu de données ou sur une période ultérieure ? Quelle part des performances observées peut être liée à des caractéristiques spécifiques du jeu d'entraînement ?**
+1. Dans quelle mesure les performances mesurées sur un dataset se maintiennent-elles lors du transfert vers l'autre dataset ?
+2. Dans quelle mesure les conclusions dépendent-elles du seuil de décision et de la population d'observations évaluée ?
+3. Quel est l'effet du retrait ou de la permutation des variables communes sur les performances ?
+4. Les modèles conservent-ils leurs performances lorsqu'ils sont évalués sur des périodes ultérieures ?
 
-Le projet examine notamment les écarts entre les évaluations intra-dataset et inter-datasets.
+Une baisse de performance en transfert ne prouve pas, à elle seule, une fuite de données ou un défaut d'implémentation. Elle peut refléter un décalage de distribution, des différences de collecte ou de labellisation.
 
-## 3. Jeux de données
+## 3. Jeux de données et représentation commune
 
-Deux jeux de données publics sont étudiés :
+Sources officielles :
+- [CIC-IDS2017](https://www.unb.ca/cic/datasets/ids-2017.html)
+- [UNSW-NB15](https://research.unsw.edu.au/projects/unsw-nb15-dataset)
 
-- **CIC-IDS2017** : jeu de données de trafic réseau contenant du trafic bénin et plusieurs catégories d'attaques.
-- **UNSW-NB15** : jeu de données de trafic réseau comprenant des observations normales et différentes catégories d'activités malveillantes.
+Les fichiers bruts ne sont pas distribués dans ce dépôt. Ils doivent être téléchargés depuis leurs sources officielles et placés sous `data/raw/`, selon l'organisation attendue par le notebook 02 et le script temporel.
 
-Les fichiers de données sont conservés localement et ne sont pas inclus dans ce dépôt GitHub.
+Les échantillons harmonisés archivés contiennent chacun **100 000 observations** et les cinq variables suivantes :
 
-Les utilisateurs doivent récupérer les jeux de données depuis leurs sources officielles et respecter leurs conditions d'utilisation et de redistribution.
+| Variable | Description |
+|---|---|
+| `flow_duration_s` | Durée du flux, en secondes |
+| `fwd_packets` | Nombre de paquets dans le sens aller |
+| `bwd_packets` | Nombre de paquets dans le sens retour |
+| `fwd_bytes` | Nombre d'octets dans le sens aller |
+| `bwd_bytes` | Nombre d'octets dans le sens retour |
 
-## 4. Objectifs expérimentaux
+La cible binaire est `target` : `0` pour le trafic bénin et `1` pour le trafic d'attaque. La durée CIC, fournie en microsecondes dans les fichiers sources, est convertie en secondes lors de l'harmonisation.
 
-Le protocole de recherche est organisé autour des expériences suivantes.
+Les échantillons et les partitions sont décrits dans `results/tables/harmonization_manifest_v2.json`. Les empreintes SHA-256 de ce manifeste permettent de vérifier les fichiers harmonisés. Les groupes sont définis par l'égalité exacte des cinq variables ; ils ne représentent pas nécessairement des sessions, des hôtes ou des attaques identiques.
 
-### A. Évaluation intra-dataset
+## 4. Modèles et protocole d'évaluation
 
-Entraîner et évaluer les modèles sur un même jeu de données afin d'établir des performances de référence.
+Trois modèles tabulaires sont étudiés : régression logistique avec pondération des classes, Random Forest avec pondération `balanced_subsample` et perceptron multicouche (MLP). Les graines utilisées sont `42`, `123` et `2026`.
 
-### B. Évaluation inter-datasets
+### 4.1 Évaluation intra-dataset
 
-Étudier le transfert entre les deux jeux de données :
+Le notebook 03 établit les baselines intra-dataset avec une sélection du seuil fondée sur les prédictions out-of-fold (OOF) des plis internes, puis un réentraînement sur l'ensemble du train externe.
 
-- CIC-IDS2017 → UNSW-NB15
-- UNSW-NB15 → CIC-IDS2017
+### 4.2 Évaluation cross-dataset
 
-Cette expérience permet de mesurer la dégradation éventuelle des performances lorsque le domaine d'évaluation change.
+Le notebook 04 évalue les deux directions :
+- CIC-IDS2017 → UNSW-NB15 ;
+- UNSW-NB15 → CIC-IDS2017.
 
-### C. Audit des caractéristiques
+Pour chaque direction, modèle, pli externe et graine, le modèle est entraîné sur la source. Le seuil est sélectionné sur le premier split interne groupé du train externe. Le même modèle et le même seuil sont ensuite utilisés sur le test source et sur l'échantillon cible complet.
 
-Analyser les variables utilisées par les modèles, leur importance et leur éventuelle dépendance aux particularités des jeux de données.
+Le notebook 07 analyse les prédictions archivées, recalcule les métriques et compare les erreurs. La baseline OOF du notebook 03 utilise une procédure de sélection du seuil et de réentraînement différente : les comparaisons entre ces protocoles sont descriptives.
 
-### D. Ablation des caractéristiques
+### 4.3 Seuils et métriques
 
-Retirer certaines variables ou certains groupes de variables afin d'observer leur influence sur les performances et la généralisation.
+Le notebook 05 compare le seuil sélectionné sur la validation source au seuil fixe `0.5`, à partir des scores archivés, sans nouvel entraînement. L'Average Precision (AP) et la ROC-AUC ne dépendent pas du seuil ; les métriques fondées sur les prédictions binaires peuvent changer.
 
-### E. Évaluation temporelle
+Les métriques comprennent notamment AP / PR-AUC, F1-score, précision, rappel, FPR, FNR, taux d'alertes, accuracy et balanced accuracy. L'AP doit être interprétée en tenant compte de la prévalence de la classe positive.
 
-Lorsque les informations temporelles disponibles le permettent, étudier la stabilité des performances sur des périodes distinctes.
+### 4.4 Ablation et permutation
 
-## 5. Méthodologie
+`src/evaluation/feature_ablation.py` réalise les analyses pour la régression logistique et Random Forest :
+- **LOFO (Leave-One-Feature-Out)** : retrait successif de chacune des cinq variables, réentraînement et sélection d'un seuil sur la validation source ;
+- **Permutation** : permutation d'une variable à la fois sur le test source, avec trois répétitions, pour mesurer la variation d'AP.
 
-La démarche expérimentale repose sur les principes suivants :
+Les groupes des partitions sont définis à partir des cinq variables initiales et ne sont pas redéfinis après retrait d'une variable. La permutation est réalisée sur le test source, pas sur la cible.
 
-- Harmoniser les variables communes aux deux jeux de données en tenant compte de leur signification et de leurs unités.
-- Définir une cible binaire cohérente : trafic normal ou attaque.
-- Séparer les données avant toute opération d'apprentissage du prétraitement.
-- Éviter les fuites de données entre les ensembles d'entraînement et de test.
-- Contrôler les doublons et les observations présentant des caractéristiques identiques.
-- Utiliser des partitions reproductibles et des graines aléatoires documentées.
-- Comparer les performances intra-dataset et inter-datasets.
-- Analyser les erreurs et les limites d'interprétation des résultats.
+### 4.5 Évaluation chronologique
 
-Les doublons ne sont pas supprimés automatiquement : leur présence doit être interprétée en fonction de leur origine et de leur impact sur le protocole d'évaluation.
+`src/evaluation/temporal_evaluation.py` reconstruit les informations temporelles à partir des fichiers bruts et vérifie que les lignes correspondent aux échantillons harmonisés archivés.
 
-## 6. Modèles et métriques
+- CIC-IDS2017 : lundi et mardi pour l'entraînement, mercredi pour la validation, jeudi et vendredi pour le test.
+- UNSW-NB15 : coupures aux quantiles 60 % et 80 % des heures de début des flux.
 
-Les modèles envisagés pour les premières expériences sont :
+Les flux qui traversent une frontière temporelle sont exclus. Un vecteur identique est conservé dans sa première phase admissible. Les deux protocoles sont propres à chaque dataset et ne sont pas strictement équivalents : les résultats combinent l'effet du temps, la composition des périodes et les règles d'exclusion.
 
-- Régression logistique ;
-- Random Forest ;
-- Réseau de neurones MLP.
-
-Les modèles sont choisis pour permettre une comparaison entre une approche linéaire, une méthode d'ensemble et un modèle neuronal tabulaire, tout en restant compatibles avec un environnement de calcul CPU.
-
-Les métriques étudiées comprennent notamment :
-
-- Precision ;
-- Recall ;
-- F1-score ;
-- Accuracy ;
-- Balanced Accuracy ;
-- PR-AUC / Average Precision.
-
-Le F1-score et le rappel sont particulièrement importants compte tenu du déséquilibre entre les classes.
-
-## 7. Organisation du dépôt
+## 5. Structure du dépôt
 
 ```text
 CYB-1-IDS-Generalization/
-│
-├── data/
-│   ├── raw/
-│   ├── interim/
-│   └── processed/
-│
 ├── notebooks/
 │   ├── 01_data_audit.ipynb
 │   ├── 02_dataset_harmonization.ipynb
@@ -107,114 +93,143 @@ CYB-1-IDS-Generalization/
 │   ├── 04_cross_dataset_evaluation.ipynb
 │   ├── 05_threshold_ablation.ipynb
 │   └── 07_member_b_cross_dataset_analysis.ipynb
-│
 ├── src/
-│   ├── data/
-│   ├── models/
 │   ├── evaluation/
+│   │   ├── feature_ablation.py
+│   │   └── temporal_evaluation.py
 │   └── visualization/
-│
-├── configs/
+│       └── evaluation_figures.py
+├── data/                 # Données locales, non versionnées
 ├── results/
+│   ├── predictions/
 │   ├── tables/
 │   └── figures/
-│
-├── tests/
-├── paper/
-├── presentation/
-│
 ├── requirements.txt
-├── .gitignore
 └── README.md
 ```
 
-## 8. Environnement technique
+Arborescence indicative des principaux éléments : les dossiers de données locaux peuvent être absents d'un clone avant préparation.
 
-Le projet utilise principalement :
+## 6. Installation
 
-- Python 3.11
-- JupyterLab
-- NumPy
-- Pandas
-- Scikit-learn
-- Matplotlib
-- Seaborn
-- Imbalanced-learn
-- SHAP
+Environnement de référence déclaré pour les expériences complémentaires : **Python 3.12.3**.
 
-Les versions exactes des dépendances seront documentées dans `requirements.txt`.
+Sous Windows PowerShell :
 
-## 9. Reproductibilité
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
 
-Les expériences doivent être reproductibles autant que possible.
+Pour ouvrir les notebooks :
 
-Les éléments suivants sont conservés dans le dépôt lorsqu'ils sont de taille raisonnable :
+```powershell
+python -m jupyter lab
+```
 
-- Code source et notebooks ;
-- Paramètres expérimentaux ;
-- Graines aléatoires ;
-- Indices des partitions ;
-- Tableaux et figures de résultats validés ;
-- Documentation du protocole.
+L'installation ne télécharge pas les datasets.
 
-Les données brutes et les fichiers de données volumineux restent exclus du dépôt.
+## 7. Préparation des données
 
-## 10. État d'avancement
+1. Télécharger CIC-IDS2017 et UNSW-NB15 depuis les sources officielles.
+2. Placer les huit CSV CIC sous `data/raw/CIC-IDS2017/`.
+3. Placer `UNSW-NB15_1.csv` à `UNSW-NB15_4.csv` et `NUSW-NB15_features.csv` sous `data/raw/UNSW-NB15/`.
+4. Ouvrir et exécuter `notebooks/02_dataset_harmonization.ipynb`.
+5. Vérifier les empreintes SHA-256 et les chemins de `results/tables/harmonization_manifest_v2.json`.
 
-Les évaluations intra-dataset et cross-dataset sont disponibles sur les échantillons harmonisés v2.
+Le notebook 02 génère les échantillons harmonisés et les partitions v2. Ne pas écraser manuellement les partitions archivées sans vérifier les conséquences sur les résultats existants.
 
-| Composant | État |
-|---|---|
-| Audit initial des jeux de données | Réalisé |
-| Analyse des distributions et de la qualité | Réalisée |
-| Étude des doublons | Réalisée sur les échantillons |
-| Harmonisation des variables communes | Deux échantillons v2 et cinq partitions groupées par dataset |
-| Baselines intra-dataset | 90 exécutions OOF archivées dans le notebook 03 |
-| Évaluation inter-datasets | 90 entraînements archivés et 180 évaluations vérifiées dans le notebook 07 |
-| Audit des caractéristiques et ablations | Seuil fixe vérifié, retrait et permutation pour la régression logistique et Random Forest dans les deux directions |
-| Évaluation temporelle | Deux jeux de données, trois modèles et trois graines. Provenance reconstituée à partir des CSV bruts |
+## 8. Ordre d'exécution
 
-Ce tableau sera mis à jour à mesure que les expériences seront validées.
+1. `notebooks/01_data_audit.ipynb` — audit initial ;
+2. `notebooks/02_dataset_harmonization.ipynb` — harmonisation ;
+3. `notebooks/03_intra_dataset_baselines.ipynb` — baselines intra-dataset ;
+4. `notebooks/04_cross_dataset_evaluation.ipynb` — entraînements et évaluations cross-dataset ;
+5. `notebooks/05_threshold_ablation.ipynb` — sensibilité aux seuils à partir des prédictions ;
+6. `notebooks/07_member_b_cross_dataset_analysis.ipynb` — métriques et analyse des erreurs.
 
-### Analyse 
+Les notebooks 03 et 04 peuvent entraîner à nouveau les modèles. Les notebooks 05 et 07 exploitent les résultats et prédictions archivés.
 
-Le [notebook 04](notebooks/04_cross_dataset_evaluation.ipynb) définit les entraînements v1.1 dans les deux directions, avec trois modèles, cinq folds source et trois graines (42, 123 et 2026). Le [notebook 07](notebooks/07_member_b_cross_dataset_analysis.ipynb) recalcule les six métriques et les matrices de confusion à partir des prédictions archivées. Il produit la [comparaison](results/tables/member_b_comparison.csv), le [résumé des erreurs](results/tables/member_b_error_summary.csv) et la [figure](results/figures/member_b_generalisation.svg).
+## 9. Reproduction des analyses complémentaires
 
-La comparaison appariée repose sur le même modèle et le même seuil pour le test source et la cible. La baseline OOF du notebook 03 fournit un repère avec un autre protocole de validation et de réentraînement. L'analyse porte sur deux échantillons de 100 000 observations et les dispersions sont descriptives.
+Exécuter depuis la racine du dépôt.
 
-### Ablations
+### Ablation LOFO
 
-Le [notebook 05](notebooks/05_threshold_ablation.ipynb) compare le seuil choisi sur la validation source au seuil fixe de 0,5. Les matrices de confusion et les F1 ont été vérifiés sur les 180 évaluations archivées pour les deux seuils.
+```powershell
+python src/evaluation/feature_ablation.py --model logistic --analysis lofo
+python src/evaluation/feature_ablation.py --model forest --analysis lofo
+```
 
-Le retrait d'une variable réentraîne la régression logistique et Random Forest, avec un seuil recalculé sur la validation source. Chaque modèle a six variantes, cinq plis et trois graines dans chacun des deux sens. La permutation mélange une variable du test source à la fois, avec trois répétitions par pli et graine. Elle mesure la baisse d'Average Precision (AP) pour le modèle complet, par ligne et par motif.
+### Permutation sur le test source
 
-- Retrait d'une variable. [Régression logistique](results/tables/feature_ablation_logistic_summary.csv) · [Random Forest](results/tables/feature_ablation_forest_summary.csv) · [Figure](results/figures/feature_ablation_cross.svg)
-- Permutation sur le test source. [Régression logistique](results/tables/feature_permutation_logistic_summary.csv) · [Random Forest](results/tables/feature_permutation_forest_summary.csv)
+```powershell
+python src/evaluation/feature_ablation.py --model logistic --analysis permutation
+python src/evaluation/feature_ablation.py --model forest --analysis permutation
+```
 
-En CIC → UNSW, retirer les octets aller fait passer l'AP par ligne de Random Forest de 0,135 à 0,414. La hausse d'AP pondérée par motif est de 0,020. Ce résultat décrit l'une des variantes comparées sur la cible et ne sert pas à choisir le modèle.
+Pour lancer les deux analyses avec checkpoints de reprise :
+
+```powershell
+python src/evaluation/feature_ablation.py --model logistic --analysis both --resume
+python src/evaluation/feature_ablation.py --model forest --analysis both --resume
+```
+
+Le mode `--resume` utilise `data/processed/feature_audit/` et nécessite les mêmes données, partitions et prédictions archivées.
 
 ### Évaluation chronologique
 
-Le script reconstruit la provenance des lignes v2 avec les CSV bruts et vérifie les cinq variables et le label ligne par ligne. Pour CIC, l'entraînement utilise les captures de lundi et mardi, la validation celles de mercredi et le test celles de jeudi et vendredi. Pour UNSW, les coupures correspondent aux quantiles 60 % et 80 % de l'heure de début des flux. Les flux qui traversent une coupure sont écartés. [Calendrier des captures CIC](https://www.unb.ca/cic/datasets/ids-2017.html) · [Source des données UNSW](https://research.unsw.edu.au/projects/unsw-nb15-dataset)
-
-Chaque groupe de vecteurs identiques reste dans sa première période observée. Les phases sont ordonnées, et le seuil est choisi sur la validation avant le test. Le protocole évalue ainsi des motifs rencontrés pour la première fois pendant la période de test. L'effet du temps se combine avec la composition des périodes et l'exclusion des motifs déjà vus.
-
-Sur CIC, Random Forest obtient une AP de 0,608 sur le test chronologique, mais son seuil de validation signale 100 % des flux. Sur UNSW, Random Forest obtient 0,893 d'AP et 0,828 de F1. Les chiffres sont les moyennes des trois graines pour chaque test. [Audit des partitions](results/tables/temporal_splits_audit.csv) · [Résultats détaillés](results/tables/temporal_evaluation_runs.csv) · [Synthèse](results/tables/temporal_evaluation_summary.csv) · [Figure](results/figures/temporal_evaluation.svg)
-
-### Reproduction des expériences complémentaires
-
-Depuis la racine, utiliser les échantillons v2 et les prédictions archivées pour les ablations. Les CSV bruts décrits dans le notebook 02 sont aussi nécessaires pour l'évaluation chronologique. La reprise de l'ablation conserve les calculs par pli et graine sous `data/processed/`.
+Audit des partitions uniquement :
 
 ```powershell
-python src/evaluation/feature_ablation.py
-python src/evaluation/feature_ablation.py --model logistic --analysis permutation --resume
-python src/evaluation/feature_ablation.py --model forest --analysis both --resume
+python src/evaluation/temporal_evaluation.py --audit-only
+```
+
+Audit et entraînement/évaluation :
+
+```powershell
 python src/evaluation/temporal_evaluation.py
+```
+
+### Figures complémentaires
+
+Après génération ou présence des tableaux requis :
+
+```powershell
 python src/visualization/evaluation_figures.py
 ```
 
-Les nouvelles exécutions ont utilisé Python 3.12.3, scikit-learn 1.9.1, NumPy 2.5.5, pandas 3.1.1, SciPy 1.18.1 et threadpoolctl 3.8.0 sous Windows, sur un Intel Core i7-1195G7 à huit processeurs logiques.
+## 10. Résultats archivés
 
-## 11. Auteurs et contexte académique
+Les principaux résultats complémentaires comprennent :
 
-**Thématique :** Cybersécurité, détection d'intrusion, apprentissage automatique et généralisation inter-jeux de données.
+- `results/tables/member_b_comparison.csv`
+- `results/tables/member_b_error_summary.csv`
+- `results/tables/feature_ablation_logistic_summary.csv`
+- `results/tables/feature_ablation_forest_summary.csv`
+- `results/tables/feature_permutation_logistic_summary.csv`
+- `results/tables/feature_permutation_forest_summary.csv`
+- `results/tables/temporal_splits_audit.csv`
+- `results/tables/temporal_evaluation_runs.csv`
+- `results/tables/temporal_evaluation_summary.csv`
+
+Figures :
+- `results/figures/member_b_generalisation.svg`
+- `results/figures/feature_ablation_cross.svg`
+- `results/figures/temporal_evaluation.svg`
+
+Les résultats archivés correspondent à une exécution et à un protocole donnés. Une nouvelle exécution peut produire de légères différences selon les versions logicielles et l'environnement matériel. Les valeurs d'une publication doivent être contrôlées à partir des fichiers de résultats archivés associés à la version de code citée.
+
+## 11. Reproductibilité et limites
+
+- Les graines, partitions et échantillons sont documentés dans les notebooks et manifestes.
+- Le manifeste v2 contient les empreintes SHA-256 des échantillons.
+- Les prédictions `.npz` permettent de recalculer certaines métriques et de réaliser des analyses de seuil sans réentraînement.
+- Les groupes représentent des vecteurs identiques sur cinq variables ; ils ne prouvent pas l'identité d'une session ou d'un hôte.
+- Les protocoles chronologiques des deux datasets ne sont pas parfaitement comparables.
+- Une AP élevée doit être interprétée par rapport à la prévalence.
+- Un seuil choisi sur la validation source ne garantit pas le même FPR sur la cible.
+- Les données brutes ne sont pas incluses ; leur disponibilité et leurs conditions d'utilisation dépendent de leurs fournisseurs.
+
