@@ -1,7 +1,5 @@
 # CYB-1 — Cross-Dataset Generalization of Intrusion Detection Systems
 
-**Projet de recherche académique — Master Systèmes Distribués et Intelligence Artificielle (SDIA)**
-
 ## 1. Présentation
 
 Ce projet étudie la capacité des systèmes de détection d'intrusion (IDS) à généraliser leurs performances lorsqu'ils sont évalués sur un jeu de données différent de celui utilisé pendant leur entraînement.
@@ -178,7 +176,7 @@ Les évaluations intra-dataset et cross-dataset sont disponibles sur les échant
 
 Ce tableau sera mis à jour à mesure que les expériences seront validées.
 
-### Analyse Member B
+### Analyse 
 
 Le [notebook 04](notebooks/04_cross_dataset_evaluation.ipynb) définit les entraînements v1.1 dans les deux directions, avec trois modèles, cinq folds source et trois graines (42, 123 et 2026). Le [notebook 07](notebooks/07_member_b_cross_dataset_analysis.ipynb) recalcule les six métriques et les matrices de confusion à partir des prédictions archivées. Il produit la [comparaison](results/tables/member_b_comparison.csv), le [résumé des erreurs](results/tables/member_b_error_summary.csv) et la [figure](results/figures/member_b_generalisation.svg).
 
@@ -218,7 +216,5 @@ python src/visualization/evaluation_figures.py
 Les nouvelles exécutions ont utilisé Python 3.12.3, scikit-learn 1.9.1, NumPy 2.5.5, pandas 3.1.1, SciPy 1.18.1 et threadpoolctl 3.8.0 sous Windows, sur un Intel Core i7-1195G7 à huit processeurs logiques.
 
 ## 11. Auteurs et contexte académique
-
-Projet réalisé dans le cadre du Master **Systèmes Distribués et Intelligence Artificielle (SDIA)** à l'ENSET Mohammedia.
 
 **Thématique :** Cybersécurité, détection d'intrusion, apprentissage automatique et généralisation inter-jeux de données.
